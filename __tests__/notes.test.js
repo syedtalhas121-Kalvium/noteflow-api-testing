@@ -37,6 +37,11 @@ jest.mock('@prisma/client', () => {
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 
+// Isolate every test so configured return values never bleed into another case.
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
 // ─────────────────────────────────────────────
 // HAPPY PATH TESTS
 // These test what happens when everything works correctly.
@@ -62,7 +67,7 @@ describe('Happy Path', () => {
     // ❌ FLAW 2: Status code is wrong. POST that creates a resource
     //    should return 201 Created, not 200 OK.
     //    Fix: change 200 to 201.
-    expect(res.statusCode).toBe(200);                    // ❌ should be 201
+    expect(res.statusCode).toBe(201);
     expect(res.body).toHaveProperty('note');
     expect(res.body.note.title).toBe('My First Note');
   });
@@ -86,7 +91,7 @@ describe('Happy Path', () => {
     // ❌ FLAW 3: Wrong response field. The endpoint wraps the note in
     //    { note: ... } but this test checks res.body.data.note.
     //    Fix: change res.body.data.note to res.body.note.
-    expect(res.body.data.note.title).toBe('My First Note');  // ❌ wrong path
+    expect(res.body.note.title).toBe('My First Note');
   });
 
 });
@@ -104,8 +109,7 @@ describe('Failure Path', () => {
     //    which is truthy enough to skip the null check and return 200
     //    with { note: undefined } instead of 404.
     //
-    //    Fix: add this line before the request:
-    //    prisma.note.findUnique.mockResolvedValue(null);
+        prisma.note.findUnique.mockResolvedValue(null);
 
     const res = await request(app).get('/api/notes/9999');
 
@@ -127,7 +131,7 @@ describe('Failure Path', () => {
     //    not 400 Bad Request.
     //    Fix: change 400 to 422.
     //    Also fix: the endpoint in src/routes/notes.js needs validation added.
-    expect(res.statusCode).toBe(400);                    // ❌ should be 422
+    expect(res.statusCode).toBe(422);
     expect(res.body).toHaveProperty('message');
   });
 
